@@ -191,58 +191,66 @@ class ItemRepository(
             Item(
                 id = UUID.randomUUID().toString(),
                 name = "Car Keys",
-                description = "Toyota keys with red keychain",
+                description = "Toyota keys with red leather keychain",
                 createdAt = now - 3600000,  // 1 hour ago
-                labels = listOf("important", "daily")
+                labels = listOf("important", "daily"),
+                locationName = "Entryway bowl near front door"
             ),
             Item(
                 id = UUID.randomUUID().toString(),
-                name = "Wallet",
-                description = "Brown leather wallet with credit cards",
+                name = "Everyday Wallet",
+                description = "Brown leather bifold with credit cards",
                 createdAt = now - 7200000,  // 2 hours ago
-                labels = listOf("important")
+                labels = listOf("important", "daily"),
+                locationName = "Bedroom nightstand — top tray"
             ),
             Item(
                 id = UUID.randomUUID().toString(),
                 name = "Reading Glasses",
-                description = "Black frame reading glasses",
+                description = "Matte black frames inside soft gray case",
                 createdAt = now - 86400000,  // 1 day ago
-                labels = listOf("daily")
+                labels = listOf("daily", "home"),
+                locationName = "Living room side table"
             ),
             Item(
                 id = UUID.randomUUID().toString(),
-                name = "Phone Charger",
-                description = "USB-C white charger cable",
+                name = "Passport & Travel Folder",
+                description = "Blue zippered pouch with travel documents",
                 createdAt = now - 172800000,  // 2 days ago
-                labels = emptyList()
+                labels = listOf("important", "travel"),
+                locationName = "Home office desk — bottom drawer"
             ),
             Item(
                 id = UUID.randomUUID().toString(),
-                name = "Headphones",
-                description = "Sony wireless headphones",
+                name = "Sony Wireless Headphones",
+                description = "Over-ear headphones with USB-C cable",
                 createdAt = now - 259200000,  // 3 days ago
-                labels = listOf("electronics")
+                labels = listOf("electronics", "work"),
+                locationName = "Backpack — front sleeve"
             ),
             Item(
                 id = UUID.randomUUID().toString(),
-                name = "House Keys",
-                description = "Spare keys with blue keychain",
+                name = "Spare House Keys",
+                description = "Duplicate keys with blue silicone tag",
                 createdAt = now - 604800000,  // 1 week ago
-                labels = listOf("important", "backup")
+                labels = listOf("important", "backup"),
+                locationName = "Kitchen drawer — right divider"
             ),
             Item(
                 id = UUID.randomUUID().toString(),
-                name = "Work Badge",
-                description = "Office access card",
+                name = "Office Access Badge",
+                description = "Building security badge on navy lanyard",
                 createdAt = now - 1209600000,  // 2 weeks ago
-                labels = listOf("work", "important")
+                labels = listOf("work", "important"),
+                locationName = "Hallway coat hook pocket"
             ),
             Item(
                 id = UUID.randomUUID().toString(),
-                name = "Backpack",
-                description = "Black Nike backpack",
+                name = "Daily Vitamins",
+                description = "Weekly morning pill organizer",
                 createdAt = now - 1814400000,  // 3 weeks ago
-                labels = emptyList()
+                labels = listOf("health", "daily"),
+                locationName = "Kitchen counter beside coffee maker"
             )
         )
 

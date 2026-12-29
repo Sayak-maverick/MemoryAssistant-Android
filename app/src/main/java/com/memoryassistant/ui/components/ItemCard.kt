@@ -1,10 +1,14 @@
 package com.memoryassistant.ui.components
 
 import android.net.Uri
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -22,133 +26,158 @@ import com.memoryassistant.ui.theme.MemoryAssistantTheme
 import java.text.SimpleDateFormat
 import java.util.*
 
-/**
- * ItemCard - A reusable component that displays a single item
- *
- * This is a COMPOSABLE FUNCTION - it creates UI elements.
- * Think of it like a React component.
- *
- * @param item - The Item object to display
- * @param modifier - Optional styling/layout modifications
- * @param onClick - Optional function to call when card is clicked
- *
- * USAGE EXAMPLE:
- * ItemCard(
- *     item = Item(id = "1", name = "Car Keys"),
- *     onClick = { /* do something */ }
- * )
- */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ItemCard(
     item: Item,
     modifier: Modifier = Modifier,
     onClick: () -> Unit = {}
 ) {
-    /**
-     * Card - Material Design 3 component
-     * Provides elevation (shadow), rounded corners, and background
-     */
     Card(
         modifier = modifier
-            .fillMaxWidth()  // Take up full width available
-            .padding(horizontal = 16.dp, vertical = 8.dp),  // Space around card
-        shape = RoundedCornerShape(12.dp),  // Rounded corners with 12dp radius
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface  // Use theme's surface color
-        ),
-        elevation = CardDefaults.cardElevation(
-            defaultElevation = 2.dp  // Subtle shadow
-        ),
-        onClick = onClick  // Make the card clickable
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 6.dp),
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+        onClick = onClick
     ) {
-        /**
-         * Row - Arranges children horizontally (side-by-side)
-         * We'll use this to show emoji icon + text
-         */
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),  // Padding inside the card
-            verticalAlignment = Alignment.CenterVertically  // Center items vertically
+                .padding(14.dp),
+            verticalAlignment = Alignment.Top
         ) {
-            /**
-             * Icon/Emoji Circle OR Image
-             * If item has imageUrl, show the image, otherwise show emoji
-             */
+            // Photo thumbnail or tonal category icon tile
             if (item.imageUrl != null) {
-                // Show image thumbnail
                 Image(
                     painter = rememberAsyncImagePainter(Uri.parse(item.imageUrl)),
                     contentDescription = item.name,
                     modifier = Modifier
-                        .size(48.dp)
-                        .clip(RoundedCornerShape(8.dp)),  // Slightly rounded corners for images
-                    contentScale = ContentScale.Crop  // Crop to fill the space
+                        .size(60.dp)
+                        .clip(RoundedCornerShape(14.dp)),
+                    contentScale = ContentScale.Crop
                 )
             } else {
-                // Show emoji icon
                 Box(
                     modifier = Modifier
-                        .size(48.dp)  // 48x48 dp circle
+                        .size(60.dp)
                         .background(
                             color = MaterialTheme.colorScheme.primaryContainer,
-                            shape = RoundedCornerShape(24.dp)  // Circle (half of size)
+                            shape = RoundedCornerShape(14.dp)
                         ),
-                    contentAlignment = Alignment.Center  // Center the emoji
+                    contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = getEmojiForItem(item.name),  // Get emoji based on item name
-                        fontSize = 24.sp
+                        text = getEmojiForItem(item.name),
+                        fontSize = 26.sp
                     )
                 }
             }
 
-            Spacer(modifier = Modifier.width(16.dp))  // Space between icon and text
+            Spacer(modifier = Modifier.width(14.dp))
 
-            /**
-             * Column - Arranges children vertically (stacked)
-             * We'll show name, description, and timestamp
-             */
-            Column(
-                modifier = Modifier.weight(1f)  // Take up remaining space
-            ) {
-                // Item name (bold, larger)
-                Text(
-                    text = item.name,
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,  // Don't wrap to multiple lines
-                    overflow = TextOverflow.Ellipsis  // Show "..." if text is too long
-                )
-
-                // Description (if available)
-                if (item.description != null) {
-                    Spacer(modifier = Modifier.height(4.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     Text(
-                        text = item.description,
-                        fontSize = 14.sp,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),  // Slightly transparent
+                        text = item.name,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = formatTimestamp(item.createdAt),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
+                // Highlighted last-seen location badge
+                if (!item.locationName.isNullOrBlank()) {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.LocationOn,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = item.locationName,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+
+                // Description or voice note preview
+                val subtitle = item.description ?: item.audioTranscription?.let { "“$it”" }
+                if (!subtitle.isNullOrBlank()) {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
 
-                // Timestamp
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = formatTimestamp(item.createdAt),
-                    fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)  // More transparent
-                )
-
-                // Labels/Tags (if any)
-                if (item.labels.isNotEmpty()) {
+                // Tags + voice badge
+                if (item.labels.isNotEmpty() || item.audioUrl != null) {
                     Spacer(modifier = Modifier.height(8.dp))
                     Row(
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)  // 4dp space between tags
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        item.labels.take(3).forEach { label ->  // Show max 3 labels
+                        if (item.audioUrl != null) {
+                            Surface(
+                                shape = RoundedCornerShape(999.dp),
+                                color = MaterialTheme.colorScheme.secondaryContainer
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Mic,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                        modifier = Modifier.size(12.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(3.dp))
+                                    Text(
+                                        text = "Voice",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onSecondaryContainer
+                                    )
+                                }
+                            }
+                        }
+
+                        item.labels.take(3).forEach { label ->
                             LabelChip(label)
                         }
                     }
@@ -158,29 +187,22 @@ fun ItemCard(
     }
 }
 
-/**
- * LabelChip - Small rounded pill showing a label/tag
- */
 @Composable
 fun LabelChip(label: String) {
     Surface(
-        shape = RoundedCornerShape(12.dp),
-        color = MaterialTheme.colorScheme.secondaryContainer,
-        modifier = Modifier.padding(0.dp)
+        shape = RoundedCornerShape(999.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant
     ) {
         Text(
-            text = label,
+            text = "#$label",
             fontSize = 11.sp,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-            color = MaterialTheme.colorScheme.onSecondaryContainer
+            fontWeight = FontWeight.Medium,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
 }
 
-/**
- * Helper function: Get emoji based on item name
- * This is just for fun - later we'll use real images
- */
 fun getEmojiForItem(name: String): String {
     return when {
         name.contains("key", ignoreCase = true) -> "🔑"
@@ -191,60 +213,47 @@ fun getEmojiForItem(name: String): String {
         name.contains("bag", ignoreCase = true) -> "🎒"
         name.contains("book", ignoreCase = true) -> "📚"
         name.contains("headphone", ignoreCase = true) -> "🎧"
-        else -> "📦"  // Default box emoji
+        name.contains("passport", ignoreCase = true) -> "🛂"
+        else -> "📦"
     }
 }
 
-/**
- * Helper function: Format timestamp to readable string
- * Converts milliseconds to "2 hours ago" or "Jan 5, 2:30 PM"
- */
 fun formatTimestamp(timestamp: Long): String {
     val now = System.currentTimeMillis()
-    val diff = now - timestamp
+    val diff = (now - timestamp).coerceAtLeast(0L)
 
     return when {
-        diff < 60_000 -> "Just now"  // Less than 1 minute
-        diff < 3600_000 -> "${diff / 60_000} min ago"  // Less than 1 hour
-        diff < 86400_000 -> "${diff / 3600_000} hours ago"  // Less than 1 day
+        diff < 60_000 -> "Just now"
+        diff < 3_600_000 -> "${diff / 60_000}m ago"
+        diff < 86_400_000 -> "${diff / 3_600_000}h ago"
         else -> {
-            // Show date and time
-            val sdf = SimpleDateFormat("MMM d, h:mm a", Locale.getDefault())
+            val sdf = SimpleDateFormat("MMM d", Locale.getDefault())
             sdf.format(Date(timestamp))
         }
     }
 }
 
-/**
- * PREVIEW - This lets you see the component in Android Studio
- * without running the whole app!
- */
 @Preview(showBackground = true)
 @Composable
 fun ItemCardPreview() {
     MemoryAssistantTheme {
-        Column {
+        Column(modifier = Modifier.background(MaterialTheme.colorScheme.background)) {
             ItemCard(
                 item = Item(
                     id = "1",
                     name = "Car Keys",
                     description = "Toyota keys with red keychain",
+                    locationName = "Entryway bowl near front door",
                     labels = listOf("important", "daily")
                 )
             )
-
             ItemCard(
                 item = Item(
                     id = "2",
-                    name = "Wallet",
-                    description = "Brown leather wallet"
-                )
-            )
-
-            ItemCard(
-                item = Item(
-                    id = "3",
-                    name = "Phone Charger"
+                    name = "Everyday Wallet",
+                    description = "Brown leather wallet",
+                    locationName = "Bedroom nightstand",
+                    labels = listOf("important")
                 )
             )
         }

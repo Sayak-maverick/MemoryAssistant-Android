@@ -4,50 +4,31 @@ import android.content.Context
 import android.media.MediaPlayer
 import android.media.MediaRecorder
 import android.net.Uri
+import android.util.Base64
 import com.google.auth.oauth2.GoogleCredentials
-import com.google.cloud.speech.v1.*
-import com.google.protobuf.ByteString
 import com.memoryassistant.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
 import java.io.File
 import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URL
 
-/**
- * AudioService - Audio recording and speech-to-text service for Android
- *
- * This service handles:
- * 1. Recording audio using MediaRecorder API
- * 2. Saving audio files to app-specific storage
- * 3. Transcribing audio using Google Cloud Speech-to-Text API
- * 4. Playing back audio recordings
- *
- * How it works:
- * 1. User presses record button
- * 2. MediaRecorder captures audio from microphone
- * 3. Audio saved as .3gp file in app's files directory
- * 4. File sent to Speech-to-Text API for transcription
- * 5. API automatically detects language and returns transcript
- */
 class AudioService(private val context: Context) {
 
     private var mediaRecorder: MediaRecorder? = null
     private var mediaPlayer: MediaPlayer? = null
     private var currentAudioFile: File? = null
 
-    /**
-     * Start recording audio from microphone
-     *
-     * @return The file where audio will be saved
-     */
     @Throws(IOException::class)
     fun startRecording(): File {
-        // Create a unique filename with timestamp
         val fileName = "audio_${System.currentTimeMillis()}.3gp"
         val audioFile = File(context.filesDir, fileName)
         currentAudioFile = audioFile
 
-        // Initialize MediaRecorder
+        @Suppress("DEPRECATION")
         mediaRecorder = MediaRecorder().apply {
             setAudioSource(MediaRecorder.AudioSource.MIC)
             setOutputFormat(MediaRecorder.OutputFormat.THREE_GPP)
@@ -65,11 +46,6 @@ class AudioService(private val context: Context) {
         return audioFile
     }
 
-    /**
-     * Stop recording and return the audio file URI
-     *
-     * @return URI of the recorded audio file
-     */
     fun stopRecording(): Uri? {
         mediaRecorder?.apply {
             try {
@@ -80,13 +56,9 @@ class AudioService(private val context: Context) {
             }
         }
         mediaRecorder = null
-
         return currentAudioFile?.let { Uri.fromFile(it) }
     }
 
-    /**
-     * Cancel recording and delete the file
-     */
     fun cancelRecording() {
         mediaRecorder?.apply {
             try {
@@ -97,36 +69,19 @@ class AudioService(private val context: Context) {
             }
         }
         mediaRecorder = null
-
-        // Delete the file
         currentAudioFile?.delete()
         currentAudioFile = null
     }
 
-    /**
-     * Check if currently recording
-     */
-    fun isRecording(): Boolean {
-        return mediaRecorder != null
-    }
+    fun isRecording(): Boolean = mediaRecorder != null
 
-    /**
-     * Play audio from URI
-     *
-     * @param audioUri - URI of the audio file to play
-     * @param onComplete - Callback when playback completes
-     */
     fun playAudio(audioUri: Uri, onComplete: (() -> Unit)? = null) {
-        // Stop any existing playback
         stopPlayback()
-
         try {
             mediaPlayer = MediaPlayer().apply {
                 setDataSource(context, audioUri)
                 prepare()
                 start()
-
-                // Set completion listener
                 setOnCompletionListener {
                     stopPlayback()
                     onComplete?.invoke()
@@ -138,119 +93,96 @@ class AudioService(private val context: Context) {
         }
     }
 
-    /**
-     * Stop audio playback
-     */
     fun stopPlayback() {
         mediaPlayer?.apply {
-            if (isPlaying) {
-                stop()
-            }
+            if (isPlaying) stop()
             release()
         }
         mediaPlayer = null
     }
 
-    /**
-     * Check if currently playing audio
-     */
-    fun isPlaying(): Boolean {
-        return mediaPlayer?.isPlaying == true
-    }
+    fun isPlaying(): Boolean = mediaPlayer?.isPlaying == true
 
-    /**
-     * Transcribe audio using Google Cloud Speech-to-Text API
-     *
-     * Multi-language support: API automatically detects the spoken language
-     * from a list of common languages.
-     *
-     * @param audioUri - URI of the audio file to transcribe
-     * @return Transcribed text
-     */
     suspend fun transcribeAudio(audioUri: Uri): String = withContext(Dispatchers.IO) {
         try {
-            // Load credentials from raw resource
-            val credentials = context.resources.openRawResource(R.raw.vision_credentials).use {
-                GoogleCredentials.fromStream(it)
+            val accessToken = getAccessToken() ?: return@withContext ""
+            val audioBytes = context.contentResolver.openInputStream(audioUri)?.use { it.readBytes() }
+                ?: return@withContext ""
+            val base64Audio = Base64.encodeToString(audioBytes, Base64.NO_WRAP)
+
+            val altLanguages = JSONArray(
+                listOf(
+                    "es-ES", "fr-FR", "de-DE", "it-IT", "pt-BR",
+                    "zh-CN", "ja-JP", "ko-KR", "ar-SA", "hi-IN",
+                    "ru-RU", "nl-NL", "pl-PL", "tr-TR", "vi-VN"
+                )
+            )
+
+            val payload = JSONObject()
+                .put(
+                    "config",
+                    JSONObject()
+                        .put("encoding", "AMR")
+                        .put("sampleRateHertz", 8000)
+                        .put("languageCode", "en-US")
+                        .put("alternativeLanguageCodes", altLanguages)
+                        .put("enableAutomaticPunctuation", true)
+                )
+                .put("audio", JSONObject().put("content", base64Audio))
+
+            val connection = (URL(SPEECH_ENDPOINT).openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"
+                doOutput = true
+                connectTimeout = 20_000
+                readTimeout = 20_000
+                setRequestProperty("Authorization", "Bearer $accessToken")
+                setRequestProperty("Content-Type", "application/json; charset=UTF-8")
             }
 
-            // Create Speech API client
-            val settings = SpeechSettings.newBuilder()
-                .setCredentialsProvider { credentials }
-                .build()
-
-            SpeechClient.create(settings).use { speech ->
-                // Read audio file bytes
-                val audioBytes = readAudioFile(audioUri)
-
-                // Build the audio request
-                val audio = RecognitionAudio.newBuilder()
-                    .setContent(audioBytes)
-                    .build()
-
-                // Configure recognition with multi-language support
-                val config = RecognitionConfig.newBuilder()
-                    .setEncoding(RecognitionConfig.AudioEncoding.AMR)
-                    .setSampleRateHertz(8000)
-                    .setLanguageCode("en-US")  // Primary language hint
-                    // Alternative languages for automatic detection
-                    .addAllAlternativeLanguageCodes(
-                        listOf(
-                            "es-ES",  // Spanish (Spain)
-                            "fr-FR",  // French (France)
-                            "de-DE",  // German (Germany)
-                            "it-IT",  // Italian (Italy)
-                            "pt-BR",  // Portuguese (Brazil)
-                            "zh-CN",  // Chinese (Simplified)
-                            "ja-JP",  // Japanese
-                            "ko-KR",  // Korean
-                            "ar-SA",  // Arabic (Saudi Arabia)
-                            "hi-IN",  // Hindi (India)
-                            "ru-RU",  // Russian
-                            "nl-NL",  // Dutch (Netherlands)
-                            "pl-PL",  // Polish
-                            "tr-TR",  // Turkish
-                            "vi-VN",  // Vietnamese
-                        )
-                    )
-                    .setEnableAutomaticPunctuation(true)  // Add punctuation
-                    .build()
-
-                // Execute the recognition request
-                val response = speech.recognize(config, audio)
-
-                // Extract transcription from response
-                val transcription = response.resultsList
-                    .joinToString(" ") { result ->
-                        result.alternativesList.firstOrNull()?.transcript ?: ""
-                    }
-                    .trim()
-
-                return@withContext transcription
+            connection.outputStream.use { out ->
+                out.write(payload.toString().toByteArray(Charsets.UTF_8))
             }
+
+            if (connection.responseCode !in 200..299) {
+                return@withContext ""
+            }
+
+            val responseBody = connection.inputStream.bufferedReader().use { it.readText() }
+            val results = JSONObject(responseBody).optJSONArray("results") ?: return@withContext ""
+
+            val parts = mutableListOf<String>()
+            for (i in 0 until results.length()) {
+                val transcript = results.optJSONObject(i)
+                    ?.optJSONArray("alternatives")
+                    ?.optJSONObject(0)
+                    ?.optString("transcript", "")
+                    ?.trim()
+                if (!transcript.isNullOrEmpty()) {
+                    parts.add(transcript)
+                }
+            }
+            parts.joinToString(" ").trim()
         } catch (e: Exception) {
             e.printStackTrace()
-            // Return empty string on error
-            return@withContext ""
+            ""
         }
     }
 
-    /**
-     * Read audio file bytes from URI
-     */
-    private fun readAudioFile(uri: Uri): ByteString {
-        val inputStream = context.contentResolver.openInputStream(uri)
-        val bytes = inputStream?.readBytes() ?: byteArrayOf()
-        inputStream?.close()
-        return ByteString.copyFrom(bytes)
+    private fun getAccessToken(): String? {
+        return context.resources.openRawResource(R.raw.vision_credentials).use { stream ->
+            val credentials = GoogleCredentials.fromStream(stream)
+                .createScoped(listOf("https://www.googleapis.com/auth/cloud-platform"))
+            credentials.refreshIfExpired()
+            credentials.accessToken?.tokenValue
+        }
     }
 
-    /**
-     * Release all resources
-     * Call this when the service is no longer needed
-     */
     fun release() {
         cancelRecording()
         stopPlayback()
+    }
+
+    companion object {
+        private const val SPEECH_ENDPOINT = "https://speech.googleapis.com/v1/speech:recognize"
     }
 }

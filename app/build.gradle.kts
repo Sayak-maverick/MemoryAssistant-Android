@@ -57,6 +57,19 @@ android {
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
+            excludes += "/META-INF/INDEX.LIST"
+            excludes += "/META-INF/DEPENDENCIES"
+            excludes += "/META-INF/LICENSE*"
+            excludes += "/META-INF/NOTICE*"
+        }
+    }
+}
+
+configurations.all {
+    resolutionStrategy {
+        force("com.google.guava:guava:32.1.1-android")
+        capabilitiesResolution.withCapability("com.google.guava:listenablefuture") {
+            select("com.google.guava:guava:0")
         }
     }
 }
@@ -73,6 +86,7 @@ dependencies {
     implementation("androidx.compose.ui:ui-graphics")
     implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("androidx.compose.material3:material3")  // Material Design 3 components
+    implementation("androidx.compose.material:material-icons-extended")
 
     // Firebase - Backend as a Service (BaaS)
     // BOM (Bill of Materials) - ensures all Firebase libraries use compatible versions
@@ -109,8 +123,7 @@ dependencies {
     // Accompanist - Permissions helper for Compose
     implementation("com.google.accompanist:accompanist-permissions:0.32.0")
 
-    // Google Cloud Vision API - AI object detection
-    implementation("com.google.cloud:google-cloud-vision:3.20.0")
+    // Google Auth for Cloud Vision & Speech-to-Text REST APIs
     implementation("com.google.auth:google-auth-library-oauth2-http:1.19.0")
 
     // Google Play Services - Location API

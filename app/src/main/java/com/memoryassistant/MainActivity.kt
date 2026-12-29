@@ -5,17 +5,19 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.memoryassistant.data.database.AppDatabase
 import com.memoryassistant.data.models.Item
 import com.memoryassistant.data.repository.ItemRepository
@@ -24,64 +26,25 @@ import com.memoryassistant.ui.components.ItemCard
 import com.memoryassistant.ui.screens.AddEditItemScreen
 import com.memoryassistant.ui.screens.LoginScreen
 import com.memoryassistant.ui.theme.MemoryAssistantTheme
-import kotlinx.coroutines.launch
 
-/**
- * MainActivity - The main entry point of your app
- *
- * Think of an Activity as a "screen" in your app.
- * This is the first screen users see when they launch Memory Assistant.
- *
- * What's happening here:
- * 1. ComponentActivity - Base class that gives us Android functionality
- * 2. onCreate - Called when Android creates this screen (like a constructor)
- * 3. setContent - This is where we define what shows on the screen using Compose
- *
- * NEW: Authentication Flow
- * - If user is NOT logged in -> show LoginScreen
- * - If user IS logged in -> show HomeScreen
- */
 class MainActivity : ComponentActivity() {
 
-    // Create AuthService instance (our authentication helper)
     private val authService = AuthService()
-
-    // Create database and repository instances
     private lateinit var database: AppDatabase
     private lateinit var repository: ItemRepository
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        /**
-         * Initialize Room database
-         *
-         * AppDatabase.getDatabase() - returns the singleton database instance
-         * itemDao() - gets the DAO (Data Access Object) for items
-         * ItemRepository - wraps the DAO with convenient methods
-         */
         database = AppDatabase.getDatabase(applicationContext)
         repository = ItemRepository(database.itemDao())
 
-        // setContent is where we build our UI using Jetpack Compose
-        // Everything inside the { } is what gets displayed on screen
         setContent {
-            // MemoryAssistantTheme applies our app's colors and styling
             MemoryAssistantTheme {
-                // Surface is like a "canvas" - a container for our content
                 Surface(
-                    modifier = Modifier.fillMaxSize(),  // Fill the entire screen
-                    color = MaterialTheme.colorScheme.background  // Use theme's background color
+                    modifier = Modifier.fillMaxSize(),
+                    color = MaterialTheme.colorScheme.background
                 ) {
-                    /**
-                     * AuthenticationFlow - decides which screen to show
-                     *
-                     * This composable checks if user is logged in and shows:
-                     * - LoginScreen if not logged in
-                     * - HomeScreen if logged in
-                     *
-                     * Now we pass the repository to access database
-                     */
                     AuthenticationFlow(authService, repository)
                 }
             }
@@ -89,122 +52,63 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-/**
- * AuthenticationFlow - Navigation between Login and Home screens
- *
- * This manages the authentication state and decides which screen to show.
- *
- * State Management:
- * - isLoggedIn: tracks whether user is authenticated
- * - When user logs in successfully, we update isLoggedIn to true
- * - This triggers recomposition and shows HomeScreen
- */
 @Composable
 fun AuthenticationFlow(authService: AuthService, repository: ItemRepository) {
-    /**
-     * Track login state
-     *
-     * Initialize with the current auth state from Firebase
-     * authService.isUserLoggedIn() checks if someone is logged in
-     */
     var isLoggedIn by remember { mutableStateOf(authService.isUserLoggedIn()) }
+    var isLocalMode by remember { mutableStateOf(false) }
 
-    /**
-     * Conditional rendering - like if/else in React
-     *
-     * if (condition) { ShowThisScreen } else { ShowThatScreen }
-     */
-    if (isLoggedIn) {
-        // User is logged in - show the home screen
+    if (isLoggedIn || isLocalMode) {
         HomeScreen(
             repository = repository,
+            isCloudSynced = isLoggedIn,
             onLogout = {
-                // When user logs out, sign them out and update state
-                authService.signOut()
+                if (isLoggedIn) authService.signOut()
                 isLoggedIn = false
+                isLocalMode = false
             }
         )
     } else {
-        // User is NOT logged in - show login screen
         LoginScreen(
             authService = authService,
             onLoginSuccess = {
-                // When login succeeds, update state to show home screen
                 isLoggedIn = true
+                isLocalMode = false
+            },
+            onContinueOffline = {
+                isLocalMode = true
             }
         )
     }
 }
 
-/**
- * HomeScreen - The main screen showing all items
- *
- * NOW USING ROOM DATABASE!
- * - Items are loaded from the local SQLite database
- * - Data persists across app restarts
- * - Uses Flow to automatically update when data changes
- *
- * NEW: Added logout button in the top bar
- */
 @Composable
-fun HomeScreen(repository: ItemRepository, onLogout: () -> Unit = {}) {
-    /**
-     * Navigation state - track which screen to show
-     *
-     * null = home screen (list)
-     * "add" = add new item
-     * itemId = edit that item
-     */
+fun HomeScreen(
+    repository: ItemRepository,
+    isCloudSynced: Boolean = false,
+    onLogout: () -> Unit = {}
+) {
     var currentScreen by remember { mutableStateOf<String?>(null) }
-
-    /**
-     * Collect items from the database as State
-     *
-     * repository.getAllItems() - returns Flow<List<Item>>
-     * collectAsState() - converts Flow to Compose State
-     *
-     * This is REACTIVE - when database changes, UI automatically updates!
-     * Similar to observing LiveData in traditional Android
-     */
     val items by repository.getAllItems().collectAsState(initial = emptyList())
+    var seededOnce by remember { mutableStateOf(false) }
 
-    /**
-     * Coroutine scope for launching async operations
-     *
-     * rememberCoroutineScope - gets a scope tied to this composable
-     * We'll use this to insert dummy data
-     */
-    val coroutineScope = rememberCoroutineScope()
-
-    /**
-     * Insert dummy data on first load (if database is empty)
-     *
-     * LaunchedEffect - runs when the composable is first created
-     * key = Unit means it only runs once (doesn't re-run on recomposition)
-     */
     LaunchedEffect(Unit) {
-        // If database is empty, add dummy data
-        if (items.isEmpty()) {
+        if (!seededOnce && items.isEmpty()) {
+            seededOnce = true
             repository.insertDummyData()
         }
     }
 
-    /**
-     * Show different screens based on navigation state
-     */
     when (currentScreen) {
         null -> {
-            // Home screen - show list of items
             HomeScreenContent(
                 items = items,
-                repository = repository,
+                isCloudSynced = isCloudSynced,
                 onLogout = onLogout,
                 onAddItem = { currentScreen = "add" },
                 onEditItem = { itemId -> currentScreen = itemId }
             )
         }
         "add" -> {
-            // Add item screen
             AddEditItemScreen(
                 repository = repository,
                 itemId = null,
@@ -213,7 +117,6 @@ fun HomeScreen(repository: ItemRepository, onLogout: () -> Unit = {}) {
             )
         }
         else -> {
-            // Edit item screen (currentScreen contains the itemId)
             AddEditItemScreen(
                 repository = repository,
                 itemId = currentScreen,
@@ -224,118 +127,175 @@ fun HomeScreen(repository: ItemRepository, onLogout: () -> Unit = {}) {
     }
 }
 
-/**
- * HomeScreenContent - The list view of items
- *
- * Extracted from HomeScreen to separate navigation logic
- */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreenContent(
     items: List<Item>,
-    repository: ItemRepository,
+    isCloudSynced: Boolean,
     onLogout: () -> Unit,
     onAddItem: () -> Unit,
     onEditItem: (String) -> Unit
 ) {
-    /**
-     * Scaffold - Material Design 3 layout structure
-     * Provides app bar, floating action button, etc.
-     */
+    var searchQuery by remember { mutableStateOf("") }
+    var selectedFilter by remember { mutableStateOf("All") }
+
+    val availableTags = remember(items) {
+        items.flatMap { it.labels }
+            .map { it.trim().lowercase() }
+            .filter { it.isNotEmpty() }
+            .distinct()
+            .take(6)
+    }
+
+    val filteredItems = remember(items, searchQuery, selectedFilter) {
+        items.filter { item ->
+            val q = searchQuery.trim().lowercase()
+            val matchesQuery = q.isEmpty() ||
+                item.name.lowercase().contains(q) ||
+                (item.description?.lowercase()?.contains(q) == true) ||
+                (item.locationName?.lowercase()?.contains(q) == true) ||
+                (item.audioTranscription?.lowercase()?.contains(q) == true) ||
+                item.labels.any { it.lowercase().contains(q) }
+
+            val matchesFilter = when (selectedFilter) {
+                "All" -> true
+                "Located" -> !item.locationName.isNullOrBlank() || item.latitude != null
+                "Voice" -> item.audioUrl != null || !item.audioTranscription.isNullOrBlank()
+                else -> item.labels.any { it.equals(selectedFilter, ignoreCase = true) }
+            }
+
+            matchesQuery && matchesFilter
+        }
+    }
+
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
-            // Top app bar with title and logout button
-            CenterAlignedTopAppBar(
+            TopAppBar(
                 title = {
-                    Text(
-                        text = "Memory Assistant",
-                        fontWeight = FontWeight.Bold
-                    )
-                },
-                actions = {
-                    // Logout button
-                    TextButton(onClick = onLogout) {
+                    Column {
                         Text(
-                            text = "Logout",
-                            color = MaterialTheme.colorScheme.onPrimary
+                            text = "Memory Assistant",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                        Text(
+                            text = if (isCloudSynced) "${items.size} items · Cloud synced" else "${items.size} items · Local vault",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 },
-                colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    titleContentColor = MaterialTheme.colorScheme.onPrimary
+                actions = {
+                    TextButton(onClick = onLogout) {
+                        Text(
+                            text = if (isCloudSynced) "Sign Out" else "Sign In",
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background,
+                    titleContentColor = MaterialTheme.colorScheme.onBackground
                 )
             )
         },
         floatingActionButton = {
-            /**
-             * FAB - Floating Action Button
-             *
-             * This is the prominent circular button that floats above the content
-             * Used for the primary action (adding a new item)
-             */
-            FloatingActionButton(
+            ExtendedFloatingActionButton(
                 onClick = onAddItem,
-                containerColor = MaterialTheme.colorScheme.primary
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Add,
-                    contentDescription = "Add Item"
-                )
-            }
+                containerColor = MaterialTheme.colorScheme.secondary,
+                contentColor = MaterialTheme.colorScheme.onSecondary,
+                shape = RoundedCornerShape(16.dp),
+                icon = { Icon(Icons.Default.Add, contentDescription = null) },
+                text = { Text("Remember Item", fontWeight = FontWeight.SemiBold) }
+            )
         }
     ) { paddingValues ->
-        /**
-         * Show loading or empty state if no items
-         */
-        if (items.isEmpty()) {
-            // Show centered text while loading or if truly empty
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(paddingValues),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = "Loading items...",
-                    fontSize = 16.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        } else {
-            /**
-             * LazyColumn - Like RecyclerView, but simpler
-             * It's "lazy" because it only renders items visible on screen
-             * This is efficient for long lists
-             *
-             * Think of it like map() in React, but optimized for scrolling
-             */
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(paddingValues),  // Respect the Scaffold padding
-                contentPadding = PaddingValues(vertical = 8.dp)  // Padding for the list
-            ) {
-                /**
-                 * items() function - Similar to list.map() in JavaScript
-                 * For each item in the list, create an ItemCard
-                 */
-                items(items) { item ->
-                    ItemCard(
-                        item = item,
-                        onClick = {
-                            // Navigate to edit screen
-                            onEditItem(item.id)
-                        }
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(paddingValues)
+        ) {
+            // Search Bar
+            OutlinedTextField(
+                value = searchQuery,
+                onValueChange = { searchQuery = it },
+                placeholder = { Text("Where did I leave...?") },
+                leadingIcon = {
+                    Icon(
+                        imageVector = Icons.Default.Search,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                },
+                trailingIcon = {
+                    if (searchQuery.isNotEmpty()) {
+                        IconButton(onClick = { searchQuery = "" }) {
+                            Icon(Icons.Default.Close, contentDescription = "Clear search")
+                        }
+                    }
+                },
+                singleLine = true,
+                shape = RoundedCornerShape(16.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedContainerColor = MaterialTheme.colorScheme.surface,
+                    unfocusedContainerColor = MaterialTheme.colorScheme.surface
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 6.dp)
+            )
+
+            // Filter Chips
+            val filters = listOf("All", "Located", "Voice") + availableTags
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                items(filters) { filter ->
+                    val label = if (filter in listOf("All", "Located", "Voice")) filter else "#$filter"
+                    FilterChip(
+                        selected = selectedFilter == filter,
+                        onClick = { selectedFilter = filter },
+                        label = { Text(label) }
+                    )
+                }
+            }
+
+            if (filteredItems.isEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(32.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(
+                            text = if (items.isEmpty()) "Your memory vault is empty" else "No matching items",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onBackground
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = if (items.isEmpty()) "Tap Remember Item to save your first spot." else "Try a different search word or reset your filter.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(top = 4.dp, bottom = 88.dp)
+                ) {
+                    items(filteredItems, key = { it.id }) { item ->
+                        ItemCard(
+                            item = item,
+                            onClick = { onEditItem(item.id) }
+                        )
+                    }
                 }
             }
         }
     }
 }
-
-/**
- * NOTE: getDummyItems() has been removed!
- *
- * We now use Room database with repository.insertDummyData()
- * The data is stored in the database and persists across app restarts
- */

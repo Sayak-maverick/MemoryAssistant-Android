@@ -1,7 +1,12 @@
 package com.memoryassistant.ui.screens
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -14,238 +19,233 @@ import androidx.compose.ui.unit.sp
 import com.memoryassistant.data.services.AuthService
 import kotlinx.coroutines.launch
 
-/**
- * LoginScreen - User login and signup screen
- *
- * This screen allows users to:
- * 1. Enter email and password
- * 2. Choose to log in or sign up
- * 3. See error messages if something goes wrong
- *
- * What's new here:
- * - TextField - input fields for email/password
- * - remember - saves state across recompositions
- * - rememberCoroutineScope - lets us call suspend functions
- * - State management - tracking email, password, errors, loading
- */
 @Composable
 fun LoginScreen(
     authService: AuthService,
-    onLoginSuccess: () -> Unit  // Callback when login succeeds
+    onLoginSuccess: () -> Unit,
+    onContinueOffline: () -> Unit = onLoginSuccess
 ) {
-    /**
-     * STATE MANAGEMENT
-     *
-     * remember + mutableStateOf = React's useState
-     *
-     * When these values change, Compose automatically updates the UI
-     * This is called "recomposition"
-     */
-
-    // Email and password fields
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
-
-    // Error message to display (null = no error)
     var errorMessage by remember { mutableStateOf<String?>(null) }
-
-    // Loading state (true = showing progress indicator)
     var isLoading by remember { mutableStateOf(false) }
-
-    // Track if we're in "Sign Up" mode or "Sign In" mode
     var isSignUpMode by remember { mutableStateOf(false) }
 
-    /**
-     * CoroutineScope - allows us to call suspend functions
-     *
-     * AuthService methods are suspend functions (async network calls)
-     * We need a coroutine scope to call them
-     *
-     * rememberCoroutineScope = gets a scope tied to this Composable's lifecycle
-     */
     val coroutineScope = rememberCoroutineScope()
 
-    // UI Layout
-    Column(
+    Box(
         modifier = Modifier
             .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .verticalScroll(rememberScrollState())
             .padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
+        contentAlignment = Alignment.Center
     ) {
-        /**
-         * Title
-         */
-        Text(
-            text = if (isSignUpMode) "Create Account" else "Welcome Back",
-            fontSize = 32.sp,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.primary
-        )
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            // Brand header badge
+            Surface(
+                shape = RoundedCornerShape(18.dp),
+                color = MaterialTheme.colorScheme.primaryContainer
+            ) {
+                Text(
+                    text = "Memory Assistant",
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    style = MaterialTheme.typography.labelLarge
+                )
+            }
 
-        Spacer(modifier = Modifier.height(8.dp))
-
-        Text(
-            text = if (isSignUpMode) "Sign up to get started" else "Sign in to continue",
-            fontSize = 16.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-
-        Spacer(modifier = Modifier.height(32.dp))
-
-        /**
-         * Email TextField
-         *
-         * TextField is like <input type="email"> in HTML
-         * - value: The current text (bound to our email state)
-         * - onValueChange: Called when user types (updates our state)
-         * - label: The floating label "Email"
-         */
-        OutlinedTextField(
-            value = email,
-            onValueChange = { email = it },  // Update state when user types
-            label = { Text("Email") },
-            keyboardOptions = KeyboardOptions(
-                keyboardType = KeyboardType.Email  // Shows email keyboard
-            ),
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth()
-        )
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        /**
-         * Password TextField
-         *
-         * PasswordVisualTransformation - shows dots instead of text (••••)
-         */
-        OutlinedTextField(
-            value = password,
-            onValueChange = { password = it },
-            label = { Text("Password") },
-            visualTransformation = PasswordVisualTransformation(),  // Hide password
-            keyboardOptions = KeyboardOptions(
-                keyboardType = KeyboardType.Password
-            ),
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth()
-        )
-
-        Spacer(modifier = Modifier.height(24.dp))
-
-        /**
-         * Error message display
-         *
-         * This only shows if errorMessage is not null
-         */
-        if (errorMessage != null) {
-            Text(
-                text = errorMessage!!,
-                color = MaterialTheme.colorScheme.error,
-                fontSize = 14.sp
-            )
             Spacer(modifier = Modifier.height(16.dp))
-        }
 
-        /**
-         * Sign In / Sign Up Button
-         *
-         * onClick - what happens when user taps the button
-         * enabled - disable button while loading
-         */
-        Button(
-            onClick = {
-                // Clear any previous errors
-                errorMessage = null
+            Text(
+                text = "Never wonder where\nyou left it.",
+                style = MaterialTheme.typography.headlineMedium,
+                color = MaterialTheme.colorScheme.onBackground,
+                lineHeight = 34.sp
+            )
 
-                // Validate inputs
-                if (email.isBlank() || password.isBlank()) {
-                    errorMessage = "Please fill in all fields"
-                    return@Button
-                }
+            Spacer(modifier = Modifier.height(8.dp))
 
-                if (password.length < 6) {
-                    errorMessage = "Password must be at least 6 characters"
-                    return@Button
-                }
+            Text(
+                text = "Keep photos, voice notes, and exact spots for everyday essentials.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
 
-                // Start loading
-                isLoading = true
+            Spacer(modifier = Modifier.height(28.dp))
 
-                /**
-                 * Launch a coroutine to call AuthService
-                 *
-                 * coroutineScope.launch { } - starts async work
-                 * Similar to async/await in JavaScript
-                 */
-                coroutineScope.launch {
-                    // Call sign up or sign in based on mode
-                    val result = if (isSignUpMode) {
-                        authService.signUp(email, password)
-                    } else {
-                        authService.signIn(email, password)
+            // Elevated Auth Card
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(24.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(22.dp)
+                ) {
+                    // Segmented Switch
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(4.dp)
+                        ) {
+                            Button(
+                                onClick = {
+                                    isSignUpMode = false
+                                    errorMessage = null
+                                },
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(10.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = if (!isSignUpMode) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceVariant,
+                                    contentColor = if (!isSignUpMode) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
+                                ),
+                                elevation = ButtonDefaults.buttonElevation(
+                                    defaultElevation = if (!isSignUpMode) 1.dp else 0.dp
+                                )
+                            ) {
+                                Text("Sign In", fontWeight = FontWeight.SemiBold)
+                            }
+                            Button(
+                                onClick = {
+                                    isSignUpMode = true
+                                    errorMessage = null
+                                },
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(10.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = if (isSignUpMode) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceVariant,
+                                    contentColor = if (isSignUpMode) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
+                                ),
+                                elevation = ButtonDefaults.buttonElevation(
+                                    defaultElevation = if (isSignUpMode) 1.dp else 0.dp
+                                )
+                            ) {
+                                Text("Sign Up", fontWeight = FontWeight.SemiBold)
+                            }
+                        }
                     }
 
-                    // Stop loading
-                    isLoading = false
+                    Spacer(modifier = Modifier.height(20.dp))
 
-                    /**
-                     * Handle the result
-                     *
-                     * Result has two states:
-                     * - success: Authentication worked
-                     * - failure: Authentication failed with an error
-                     */
-                    result.fold(
-                        onSuccess = {
-                            // Success! Call the callback to navigate to home
-                            onLoginSuccess()
-                        },
-                        onFailure = { exception ->
-                            // Failure - show error message
-                            errorMessage = exception.message ?: "Authentication failed"
-                        }
+                    OutlinedTextField(
+                        value = email,
+                        onValueChange = { email = it },
+                        label = { Text("Email address") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                        singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.fillMaxWidth()
                     )
-                }
-            },
-            enabled = !isLoading,  // Disable while loading
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            if (isLoading) {
-                // Show spinner while loading
-                CircularProgressIndicator(
-                    modifier = Modifier.size(24.dp),
-                    color = MaterialTheme.colorScheme.onPrimary
-                )
-            } else {
-                // Show button text
-                Text(
-                    text = if (isSignUpMode) "Sign Up" else "Sign In",
-                    fontSize = 16.sp
-                )
-            }
-        }
 
-        Spacer(modifier = Modifier.height(16.dp))
+                    Spacer(modifier = Modifier.height(14.dp))
 
-        /**
-         * Toggle between Sign In and Sign Up
-         *
-         * TextButton - like a link, less prominent than Button
-         */
-        TextButton(
-            onClick = {
-                isSignUpMode = !isSignUpMode
-                errorMessage = null  // Clear errors when switching
-            }
-        ) {
-            Text(
-                text = if (isSignUpMode) {
-                    "Already have an account? Sign In"
-                } else {
-                    "Don't have an account? Sign Up"
+                    OutlinedTextField(
+                        value = password,
+                        onValueChange = { password = it },
+                        label = { Text("Password") },
+                        visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                        singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    if (errorMessage != null) {
+                        Spacer(modifier = Modifier.height(14.dp))
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.errorContainer,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = errorMessage!!,
+                                color = MaterialTheme.colorScheme.onErrorContainer,
+                                style = MaterialTheme.typography.bodyMedium,
+                                modifier = Modifier.padding(12.dp)
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(20.dp))
+
+                    Button(
+                        onClick = {
+                            errorMessage = null
+                            if (email.isBlank() || password.isBlank()) {
+                                errorMessage = "Please fill in both email and password."
+                                return@Button
+                            }
+                            if (password.length < 6) {
+                                errorMessage = "Password must be at least 6 characters."
+                                return@Button
+                            }
+                            isLoading = true
+                            coroutineScope.launch {
+                                val result = if (isSignUpMode) {
+                                    authService.signUp(email.trim(), password)
+                                } else {
+                                    authService.signIn(email.trim(), password)
+                                }
+                                isLoading = false
+                                result.fold(
+                                    onSuccess = { onLoginSuccess() },
+                                    onFailure = { exception ->
+                                        errorMessage = exception.message ?: "Authentication failed"
+                                    }
+                                )
+                            }
+                        },
+                        enabled = !isLoading,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(50.dp)
+                    ) {
+                        if (isLoading) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(22.dp),
+                                color = MaterialTheme.colorScheme.onPrimary,
+                                strokeWidth = 2.dp
+                            )
+                        } else {
+                            Text(
+                                text = if (isSignUpMode) "Create Account" else "Sign In",
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    OutlinedButton(
+                        onClick = onContinueOffline,
+                        enabled = !isLoading,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                    ) {
+                        Text(
+                            text = "Continue Locally (Offline Mode)",
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
                 }
-            )
+            }
         }
     }
 }

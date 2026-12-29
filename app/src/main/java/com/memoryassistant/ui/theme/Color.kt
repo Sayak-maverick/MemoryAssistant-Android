@@ -2,37 +2,49 @@ package com.memoryassistant.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-/**
- * Color definitions for Memory Assistant app
- *
- * These are the main colors we'll use throughout the app.
- * Following Material Design 3 color system.
- *
- * Color values are in hexadecimal (0xFF + RGB values)
- * For example: 0xFF2196F3
- *   - 0xFF = fully opaque (not transparent)
- *   - 21 = Red value
- *   - 96 = Green value
- *   - F3 = Blue value
- */
+// Atelier Tricolore — Oxford Navy, Cardinal Crimson & Porcelain White (Light)
+val Primary = Color(0xFF14326B)             // Deep Oxford Navy
+val OnPrimary = Color(0xFFFFFFFF)
+val PrimaryContainer = Color(0xFFECF2FC)    // Crisp Royal Mist
+val OnPrimaryContainer = Color(0xFF0E244F)
 
-// Light Theme Colors
-val Primary = Color(0xFF2196F3)        // Blue - trust, reliability
-val Secondary = Color(0xFF4CAF50)      // Green - success, found items
-val Tertiary = Color(0xFFFF9800)       // Orange - highlights, important actions
+val Secondary = Color(0xFFC41E3A)           // Cardinal Crimson
+val OnSecondary = Color(0xFFFFFFFF)
+val SecondaryContainer = Color(0xFFFDF1F3)  // Blush Porcelain
+val OnSecondaryContainer = Color(0xFF9F1239)
 
-// Dark Theme Colors (darker versions for dark mode)
-val PrimaryDark = Color(0xFF1976D2)
-val SecondaryDark = Color(0xFF388E3C)
-val TertiaryDark = Color(0xFFF57C00)
+val Tertiary = Color(0xFF1D4ED8)            // Heritage Royal Blue
+val OnTertiary = Color(0xFFFFFFFF)
+val TertiaryContainer = Color(0xFFEBF2FE)
+val OnTertiaryContainer = Color(0xFF1E3A8A)
 
-// Error color (for warnings and errors)
-val Error = Color(0xFFF44336)          // Red - alerts, missing items
+val BackgroundLight = Color(0xFFF7F8FC)     // Porcelain White
+val SurfaceLight = Color(0xFFFFFFFF)        // Pure Gallery White
+val SurfaceVariantLight = Color(0xFFF0F3F9)
+val OnSurfaceLight = Color(0xFF0E1B36)      // Deep Midnight Ink
+val OnSurfaceVariantLight = Color(0xFF47556F)
+val OutlineLight = Color(0xFFE2E8F2)
 
-// Background colors
-val BackgroundLight = Color(0xFFFAFAFA)
-val BackgroundDark = Color(0xFF121212)
+// Atelier Tricolore — Midnight Navy & Ruby White (Dark)
+val PrimaryDark = Color(0xFF5B93F8)         // Luminous Royal Sapphire
+val OnPrimaryDark = Color(0xFF09152E)
+val PrimaryContainerDark = Color(0xFF162C59)
+val OnPrimaryContainerDark = Color(0xFFDBEAFE)
 
-// Surface colors (for cards, dialogs, etc.)
-val SurfaceLight = Color(0xFFFFFFFF)
-val SurfaceDark = Color(0xFF1E1E1E)
+val SecondaryDark = Color(0xFFF43F5E)       // Luminous Crimson
+val OnSecondaryDark = Color(0xFFFFFFFF)
+val SecondaryContainerDark = Color(0xFF4C0D1D)
+val OnSecondaryContainerDark = Color(0xFFFFE4E6)
+
+val TertiaryDark = Color(0xFF93C5FD)
+val BackgroundDark = Color(0xFF091122)
+val SurfaceDark = Color(0xFF101B33)
+val SurfaceVariantDark = Color(0xFF172545)
+val OnSurfaceDark = Color(0xFFF8FAFC)
+val OnSurfaceVariantDark = Color(0xFFB4C2DC)
+val OutlineDark = Color(0xFF243556)
+
+// Semantic
+val Error = Color(0xFFB91C1C)
+val ErrorContainer = Color(0xFFFEE2E2)
+val OnErrorContainer = Color(0xFF991B1B)
