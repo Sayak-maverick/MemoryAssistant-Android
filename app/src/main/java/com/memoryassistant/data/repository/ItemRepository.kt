@@ -3,7 +3,11 @@ package com.memoryassistant.data.repository
 import com.memoryassistant.data.database.ItemDao
 import com.memoryassistant.data.models.Item
 import com.memoryassistant.data.services.FirestoreService
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.launch
 import java.util.UUID
 
 /**
@@ -31,6 +35,7 @@ class ItemRepository(
     private val itemDao: ItemDao,
     private val firestoreService: FirestoreService = FirestoreService()
 ) {
+    private val cloudSyncScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     /**
      * Get all items from the database
@@ -111,8 +116,10 @@ class ItemRepository(
 
         itemDao.insertItem(item)
 
-        // Sync to cloud
-        firestoreService.syncItemToCloud(item)
+        // Sync to cloud in background so UI never blocks when Firestore is offline or disabled
+        cloudSyncScope.launch {
+            runCatching { firestoreService.syncItemToCloud(item) }
+        }
     }
 
     /**
@@ -123,8 +130,10 @@ class ItemRepository(
     suspend fun updateItem(item: Item) {
         itemDao.updateItem(item)
 
-        // Sync to cloud
-        firestoreService.syncItemToCloud(item)
+        // Sync to cloud in background so UI never blocks
+        cloudSyncScope.launch {
+            runCatching { firestoreService.syncItemToCloud(item) }
+        }
     }
 
     /**
@@ -135,8 +144,10 @@ class ItemRepository(
     suspend fun deleteItem(item: Item) {
         itemDao.deleteItem(item)
 
-        // Delete from cloud
-        firestoreService.deleteItemFromCloud(item.id)
+        // Delete from cloud in background so UI never blocks
+        cloudSyncScope.launch {
+            runCatching { firestoreService.deleteItemFromCloud(item.id) }
+        }
     }
 
     /**
@@ -147,8 +158,10 @@ class ItemRepository(
     suspend fun deleteItemById(id: String) {
         itemDao.deleteItemById(id)
 
-        // Delete from cloud
-        firestoreService.deleteItemFromCloud(id)
+        // Delete from cloud in background so UI never blocks
+        cloudSyncScope.launch {
+            runCatching { firestoreService.deleteItemFromCloud(id) }
+        }
     }
 
     /**
